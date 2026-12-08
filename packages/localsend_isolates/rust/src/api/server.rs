@@ -8,7 +8,7 @@ use localsend::http::server::internal::{InternalConfig, InternalEvent};
 pub use localsend::http::server::v2::SessionEndReasonV2;
 use localsend::http::server::v2::{PrepareUploadDecisionV2, ServerEventV2};
 use localsend::http::server::web::{
-    WebConfig, WebMode as CoreWebMode, WebDownloadConfig, WebDownloadEvent,
+    WebConfig, WebDownloadConfig, WebDownloadEvent, WebMode as CoreWebMode,
 };
 pub use localsend::http::server::web::{WebI18n, WebPages};
 use localsend::http::state::ClientInfo;
@@ -715,21 +715,10 @@ fn resolve_upload_target(
             progress_tx: Some(progress_tx),
         }),
         (None, Some(file_descriptor)) => {
-            #[cfg(target_os = "android")]
-            {
-                Ok(FileUploadTarget::Fd {
-                    fd: file_descriptor,
-                    result_tx,
-                    progress_tx: Some(progress_tx),
-                })
-            }
-            #[cfg(not(target_os = "android"))]
-            {
-                let _ = (file_descriptor, result_tx, progress_tx);
-                Err(anyhow::anyhow!(
-                    "File descriptors are only supported on Android"
-                ))
-            }
+            let _ = (file_descriptor, result_tx, progress_tx);
+            Err(anyhow::anyhow!(
+                "File descriptors are not supported on Linux"
+            ))
         }
         _ => Err(anyhow::anyhow!(
             "Exactly one upload target must be provided"
@@ -744,17 +733,10 @@ fn resolve_file_content(
     match (path, file_descriptor) {
         (Some(path), None) => Ok(FileContent::Path(path.into())),
         (None, Some(file_descriptor)) => {
-            #[cfg(target_os = "android")]
-            {
-                Ok(FileContent::Fd(file_descriptor))
-            }
-            #[cfg(not(target_os = "android"))]
-            {
-                let _ = file_descriptor;
-                Err(anyhow::anyhow!(
-                    "File descriptors are only supported on Android"
-                ))
-            }
+            let _ = file_descriptor;
+            Err(anyhow::anyhow!(
+                "File descriptors are not supported on Linux"
+            ))
         }
         _ => Err(anyhow::anyhow!(
             "Exactly one download source must be provided"

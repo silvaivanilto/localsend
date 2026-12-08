@@ -309,7 +309,6 @@ fn bind_ipv6_only(socket_addr: SocketAddr) -> anyhow::Result<tokio::net::TcpList
         Some(socket2::Protocol::TCP),
     )?;
     socket.set_only_v6(true)?;
-    #[cfg(not(windows))]
     socket.set_reuse_address(true)?;
     socket.set_nonblocking(true)?;
     socket.bind(&socket_addr.into())?;
@@ -360,18 +359,10 @@ fn is_resource_accept_error(err: &std::io::Error) -> bool {
     if err.kind() == std::io::ErrorKind::OutOfMemory {
         return true;
     }
-    #[cfg(unix)]
-    return matches!(
+    matches!(
         err.raw_os_error(),
         Some(libc::EMFILE | libc::ENFILE | libc::ENOBUFS | libc::ENOMEM)
-    );
-    #[cfg(windows)]
-    return matches!(
-        err.raw_os_error(),
-        Some(10024 /* WSAEMFILE */ | 10055 /* WSAENOBUFS */)
-    );
-    #[allow(unreachable_code)]
-    false
+    )
 }
 
 async fn start_server_with_listener(

@@ -79,15 +79,8 @@ pub async fn hash_file(
         let content = match (path, file_descriptor, bytes) {
             (Some(path), None, None) => localsend::model::transfer::FileContent::Path(path.into()),
             (None, Some(file_descriptor), None) => {
-                #[cfg(target_os = "android")]
-                {
-                    localsend::model::transfer::FileContent::Fd(file_descriptor)
-                }
-                #[cfg(not(target_os = "android"))]
-                {
-                    let _ = file_descriptor;
-                    anyhow::bail!("File descriptors are only supported on Android");
-                }
+                let _ = file_descriptor;
+                anyhow::bail!("File descriptors are not supported on Linux");
             }
             (None, None, Some(bytes)) => {
                 let hash = localsend::crypto::hash::sha256_hex(&bytes);

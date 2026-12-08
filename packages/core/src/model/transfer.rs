@@ -24,7 +24,7 @@ pub type FileStream = Pin<Box<dyn Stream<Item = Result<Bytes, std::io::Error>> +
 ///
 /// Shared by the HTTP client (upload) and server (download API) so both can
 /// obtain a file's content as an in-memory stream of chunks, from a regular
-/// file path, or, on Android, directly from a raw file descriptor.
+/// file path.
 #[derive(Debug)]
 pub enum FileContent {
     /// A stream of binary chunks. The channel is closed once the file has been
@@ -33,17 +33,13 @@ pub enum FileContent {
 
     /// A path to a regular file the content is read from.
     Path(PathBuf),
-
-    /// A raw file descriptor the content is read from (Android only).
-    #[cfg(target_os = "android")]
-    Fd(std::os::fd::RawFd),
 }
 
 impl FileContent {
     /// Normalizes the content into a stream of binary chunks.
     ///
-    /// [`FileContent::Stream`] is forwarded as-is. For [`FileContent::Path`] and
-    /// [`FileContent::Fd`], a background task reads the file and forwards the
+    /// [`FileContent::Stream`] is forwarded as-is. For [`FileContent::Path`], a
+    /// background task reads the file and forwards the
     /// chunks; the stream ends after the last chunk on EOF.
     ///
     /// An I/O failure is yielded as a final [`Err`] item rather than ending the
@@ -77,19 +73,6 @@ impl FileContent {
                         }
                     }
                 });
-                Box::pin(ReceiverStream::new(rx))
-            }
-            #[cfg(target_os = "android")]
-            FileContent::Fd(fd) => {
-                use std::os::fd::FromRawFd;
-
-                tracing::info!("Reading file content from file descriptor: {fd}");
-                let (tx, rx) = mpsc::channel(FILE_CHANNEL_CAPACITY);
-                // SAFETY: the descriptor is owned by this transfer; wrapping it in
-                // a File transfers that ownership so it is closed once reading finishes.
-                let std_file = unsafe { std::fs::File::from_raw_fd(fd) };
-                let file = tokio::fs::File::from_std(std_file);
-                tokio::spawn(read_file_into_sender(file, tx));
                 Box::pin(ReceiverStream::new(rx))
             }
         }

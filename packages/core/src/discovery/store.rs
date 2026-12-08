@@ -1239,7 +1239,10 @@ mod tests {
             Ok(()),
             SystemTime::now(),
         );
-        assert!(matches!(event, Some(None)), "expected no event, got {event:?}");
+        assert!(
+            matches!(event, Some(None)),
+            "expected no event, got {event:?}"
+        );
 
         let known = store.by_fingerprint("a").unwrap();
         assert_eq!(ranked_hosts(&known), ["192.168.0.10"]);

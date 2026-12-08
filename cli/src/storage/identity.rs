@@ -69,20 +69,15 @@ impl Identity {
 
     fn save(&self, path: &Path) -> anyhow::Result<()> {
         let contents = format!("{}{}", self.cert_pem, self.key_pem);
-        #[cfg(unix)]
-        {
-            // The file contains the private key; keep it owner-readable only.
-            use std::io::Write;
-            use std::os::unix::fs::OpenOptionsExt;
-            let mut file = std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(path)?;
-            file.write_all(contents.as_bytes())?;
-        }
-        #[cfg(not(unix))]
-        std::fs::write(path, contents)?;
+        // The file contains the private key; keep it owner-readable only.
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(path)?;
+        file.write_all(contents.as_bytes())?;
         Ok(())
     }
 

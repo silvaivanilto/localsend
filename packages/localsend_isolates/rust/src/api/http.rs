@@ -4,8 +4,8 @@ use crate::frb_generated::StreamSink;
 use flutter_rust_bridge::frb;
 pub use localsend::http::client::{ClientError, LsHttpClientVersion};
 pub use localsend::http::dto::{
-    PrepareUploadRequestDto, PrepareUploadResponseDto, PrepareUploadResult,
-    RegisterDto, RegisterResponseDto,
+    PrepareUploadRequestDto, PrepareUploadResponseDto, PrepareUploadResult, RegisterDto,
+    RegisterResponseDto,
 };
 use localsend::model::discovery::ProtocolType;
 use localsend::util::error::ErrorChain;
@@ -184,17 +184,10 @@ fn resolve_file_content(
         )),
         (None, Some(path), None) => Ok(localsend::model::transfer::FileContent::Path(path.into())),
         (None, None, Some(file_descriptor)) => {
-            #[cfg(target_os = "android")]
-            {
-                Ok(localsend::model::transfer::FileContent::Fd(file_descriptor))
-            }
-            #[cfg(not(target_os = "android"))]
-            {
-                let _ = file_descriptor;
-                Err(RsHttpClientError::Other(
-                    "File descriptors are only supported on Android".into(),
-                ))
-            }
+            let _ = file_descriptor;
+            Err(RsHttpClientError::Other(
+                "File descriptors are not supported on Linux".into(),
+            ))
         }
         _ => Err(RsHttpClientError::Other(
             "Exactly one upload content source must be provided".into(),

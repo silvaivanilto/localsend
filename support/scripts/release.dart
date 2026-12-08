@@ -35,16 +35,6 @@ void main(List<String> args) {
     replacement: 'name = "localsend-cli"\nversion = "$version"',
   );
   _replace(
-    file: '$root/support/scripts/compile_windows_exe-inno.iss',
-    pattern: r'^#define MyAppVersion ".+"$',
-    replacement: '#define MyAppVersion "$version"',
-  );
-  _replace(
-    file: '$root/support/build/msix/content/AppxManifest.xml',
-    pattern: r'(?<= )Version="[0-9.]+"',
-    replacement: 'Version="$version.0"',
-  );
-  _replace(
     file: '$root/support/build/appimage/AppImageBuilder_x86_64.yml',
     pattern: r'^    version: .+$',
     replacement: '    version: $version',

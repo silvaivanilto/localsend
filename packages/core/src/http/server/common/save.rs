@@ -26,7 +26,7 @@ pub enum FileUploadTarget {
     ///
     /// Note: the checksum is only verified after the application reported its
     /// result, so a checksum mismatch is not observable by the application here
-    /// (unlike [FileUploadTarget::Path] and [FileUploadTarget::Fd]).
+    /// (unlike [FileUploadTarget::Path]).
     Stream {
         /// Channel the server sends the binary chunks of the file into.
         binary_tx: mpsc::Sender<Bytes>,
@@ -53,30 +53,10 @@ pub enum FileUploadTarget {
         /// written so far. Events are dropped when the channel is full.
         progress_tx: Option<mpsc::Sender<u64>>,
     },
-
-    /// The server writes the file to this raw file descriptor (Android only)
-    /// and reports the result on `result_tx`.
-    ///
-    /// Timestamps provided in the sender's file metadata are applied through
-    /// the descriptor, which also covers SAF documents that have no path.
-    #[cfg(target_os = "android")]
-    Fd {
-        /// The raw file descriptor to write the file to.
-        /// Ownership is transferred; the descriptor is closed after writing.
-        fd: std::os::fd::RawFd,
-
-        /// Channel on which the server reports whether the file was saved
-        /// successfully, including the checksum verification if one was given.
-        result_tx: oneshot::Sender<Result<(), String>>,
-
-        /// Optional channel on which the server reports the number of bytes
-        /// written so far. Events are dropped when the channel is full.
-        progress_tx: Option<mpsc::Sender<u64>>,
-    },
 }
 
 /// The sender-provided timestamps of an uploaded file, applied to the written
-/// file for [FileUploadTarget::Path] and [FileUploadTarget::Fd].
+/// file for [FileUploadTarget::Path].
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct FileTimestamps {
     pub modified: Option<std::time::SystemTime>,
@@ -113,7 +93,7 @@ pub(crate) async fn save_req_to_target(
     use sha2::{Digest, Sha256};
 
     // Resolve the target into a chunk sender and a result receiver.
-    // For [FileUploadTarget::Path] and [FileUploadTarget::Fd], the application's
+    // For [FileUploadTarget::Path], the application's
     // result channel is answered by this function once the complete outcome
     // (including the checksum verification) is known.
     let (binary_tx, result_rx, app_result_tx) = match target {
@@ -131,27 +111,6 @@ pub(crate) async fn save_req_to_target(
                     tokio::fs::File::create(&path)
                         .await
                         .map_err(|e| format!("Failed to create {}: {e}", path.display()))
-                },
-                file_size,
-                progress_tx,
-                timestamps,
-            );
-            (binary_tx, result_rx, Some(result_tx))
-        }
-        #[cfg(target_os = "android")]
-        FileUploadTarget::Fd {
-            fd,
-            result_tx,
-            progress_tx,
-        } => {
-            let (binary_tx, result_rx) = spawn_file_writer(
-                async move {
-                    use std::os::fd::FromRawFd;
-
-                    // SAFETY: the descriptor is owned by this transfer; wrapping it in
-                    // a File transfers that ownership so it is closed once writing finishes.
-                    let std_file = unsafe { std::fs::File::from_raw_fd(fd) };
-                    Ok(tokio::fs::File::from_std(std_file))
                 },
                 file_size,
                 progress_tx,
